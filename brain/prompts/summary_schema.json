@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "title": {"type": "string", "description": "一行标题：日期时间 + 场景一句话"},
+    "summary_md": {"type": "string", "description": "场景小结正文，中文 Markdown"}
+  },
+  "required": ["title", "summary_md"],
+  "additionalProperties": false
+}

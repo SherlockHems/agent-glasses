@@ -1,0 +1,32 @@
+# eq = 情商作弊器（演示用）
+# 场景：主人和手机里的 AI 语音助手（女声角色）视频聊天。答案线 = 接话（先接住情绪，再抛梗或反问）；
+# 策略线 =「她的心思 / 策略」（她说话时）、「下一步 / 备」（主人说话时）、「预判 / 备答首句」（等她时）；
+# 右上「说谎概率」仪表是演示值，不是测谎（读局那次调用顺带给的疑点分 + 平滑，或 [pack.eq] gauge = "preset" 走预设曲线），界面永远标 DEMO。
+# 风格边界：真诚、幽默、尊重对方；不写操控、贬低、施压、套路式话术。
+# 本目录的 *.md 覆盖 brain/prompts/ 下的同名提示词（prompter_q / prompter_s / prompter / ktv_cont / ktv_read / ktv_next / ktv_guess / deep）。
+title = "EQ 作弊器"
+
+[hud]                              # 进包时推一次（带 boot=true 播开机动画）；场景开 / 戴回时再推一遍
+skin = "os"                        # 镜片皮肤：os | term
+mode = "EQ 作弊器"
+status = "LIVE"
+
+[features]
+gauge = true                       # 说谎概率仪表（演示值，不是测谎）+ 2～3 个短标签
+tele = true                        # 真实遥测（转写毫秒 / 模型首字毫秒 / 模型名 / token）
+
+[options]                          # config.toml 的 [pack.eq] 同名键优先
+gauge = "model"                    # model | preset
+gauge_label = "说谎概率"
+gauge_alpha = 0.8                  # 疑点分平滑（EMA，新值权重）。实测 0.45 时「前后矛盾」那句读局给 80，仪表只到 65；
+                                   # 矛盾往往在句尾才出现，读局只来得及再调一次，0.8 才上得去（数字滚动动画由眼镜做）
+
+[config.ktv]                       # 运行时覆盖，切回 plain 原样恢复
+open_max_lines = 2                 # 每轮 1 句主答（折行最多 2 行）+ 续写
+cont_dup_sim = 0.75                # 续写和稿里某行相似度 > 0.75 就算重复（默认 0.9；闲聊里模型爱换个说法把前面的梗再说一遍）
+
+[config.prompter]
+min_chars = 3                      # 「真的？」「然后呢」这种短句也接
+
+[config.strategy]
+guess_hit_min = 0.65               # 闲聊里「那你打算怎么…」这类通用问法多，0.5 时「怎么补偿我」误判问中了「怎么哄我」（备答首句答非所问）

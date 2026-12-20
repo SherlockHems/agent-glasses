@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>自定义页面预览</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #0a0; font: 13px Menlo, monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #lens { width: min(960px, 96vw); height: auto; aspect-ratio: 480 / 380; outline: 1px dashed #031; }
+  body.video #bar { display: none; } body.video #lens { outline: none; }
+  select { background: #000; color: #0c0; border: 1px solid #052; font: inherit; padding: 3px 6px; }
+  #err { color: #f80; white-space: pre-wrap; max-width: 900px; }
+</style>
+</head>
+<body>
+<canvas id="lens" width="480" height="380"></canvas>
+<div id="bar">页面 <select id="page"></select> 皮肤 <select id="skin"></select>
+  <span id="info"></span> · 空格 = 镜腿短按 · V = 只留画面 · 改了 .py 存盘就刷新</div>
+<div id="err"></div>
+<script>
+const Q = new URLSearchParams(location.search), $ = (i) => document.getElementById(i);
+if (Q.get('video') === '1') document.body.classList.add('video');
+async function main() {
+  const L = await (await fetch('/page/list')).json();
+  const fill = (el, names, cur) => { el.innerHTML = names.map((n) => `<option value="${n}">${n || '页面默认'}</option>`).join(''); el.value = cur; };
+  fill($('page'), L.pages, Q.get('page') || L.pages[0]);
+  fill($('skin'), ['', 'none', ...L.skins], Q.get('skin') || '');
+  for (const id of ['page', 'skin']) $(id).onchange = () => { Q.set('page', $('page').value); Q.set('skin', $('skin').value); location.search = Q; };
+  const q = `name=${encodeURIComponent($('page').value)}&skin=${encodeURIComponent($('skin').value)}`;
+  document.onkeydown = (e) => {
+    if (e.key === ' ') { e.preventDefault(); fetch('/page/tap?' + q, { method: 'POST', body: '{}' }); }
+    if (e.key === 'v') document.body.classList.toggle('video');
+  };
+  for (;;) {
+    let gap = 1000;
+    try {
+      const r = await fetch('/page/frame.png?' + q);
+      if (r.ok) {
+        $('lens').getContext('2d').drawImage(await createImageBitmap(await r.blob()), 0, 0);
+        gap = 1000 / +r.headers.get('X-Fps');
+        $('info').textContent = `${r.headers.get('X-Fps')} 帧/秒 · 整屏 ${(r.headers.get('X-Bytes') / 1024).toFixed(1)} KB`;
+        $('err').textContent = '';
+      } else $('err').textContent = (await r.json()).error;
+    } catch (e) { $('err').textContent = '连不上预览服务：' + e; }
+    await new Promise((s) => setTimeout(s, gap));
+  }
+}
+main();
+</script>
+</body>
+</html>

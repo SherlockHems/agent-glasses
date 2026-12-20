@@ -1,0 +1,447 @@
+# AI 眼镜大脑配置样例。用法：cp brain/config.example.toml brain/config.toml，改你自己的那份（不进 git）；没有它时直接用本文件。
+# 没写的项用 core/config.py 里的默认值。「主人」= 戴眼镜的人。
+#
+# 要填的只有这几处：
+#   1. Gemini 钥匙（必填）   环境变量 GEMINI_API_KEY，或在 ~/.config/agent-glasses/keys.env 里写一行 GEMINI_API_KEY=你的钥匙
+#   2. 本机转写模型（必填）  [asr] model / vad_model：whisper.cpp 的模型文件放在哪
+#   3. 快模型（建议）        [fastllm] base_url + model，钥匙 FASTLLM_API_KEY；不填就全走 Gemini，提词首字慢约 0.6 秒
+#   4. 火山语音（可选）      [voice] voice_id，钥匙 VOLC_SPEECH_API_KEY；不填就用 Mac 自带的声音
+#   5. 高德（可选）          钥匙 AMAP_API_KEY；漫游时地点能准到路、附近地点带方位距离
+#   6. 代理（看网络）        环境变量 AGENT_GLASSES_PROXY=http://127.0.0.1:端口，或各节的 proxy；空 = 直连
+# 钥匙都一样：先读环境变量，没有再读 keys.env。不要把钥匙写进本文件。
+
+# ==================================================================== 一、要填的
+
+[gemini]
+key_name = "GEMINI_API_KEY"        # 必填：钥匙的名字（不是钥匙本身）。在 https://aistudio.google.com/apikey 申请
+key_file = "~/.config/agent-glasses/keys.env"   # 钥匙文件，每行 名字=值；下面几节没另填 key_file 时都读它
+proxy = ""                         # 空 = 直连（或 AGENT_GLASSES_PROXY）；"direct" = 设了环境变量这里也直连
+keepalive_idle_s = 20              # 长连接空闲超过这么久就不再用（复用长连接实测首字 p50 1.74 → 0.98 秒）
+retry_backoff_s = 0.25             # 连接被掐断且一个字没收到：隔这么久换新连接重试一次，再不行才换 fallback 模型
+
+[fastllm]
+# 快模型：任何 OpenAI 兼容的流式接口都行，挑首字快的。base_url / model / 钥匙缺一样就自动只用 Gemini
+base_url = ""                      # 例 "https://你的服务商/v1"（不带 /chat/completions）
+model = ""                         # 服务商给的模型名
+key_name = "FASTLLM_API_KEY"       # 本机模型不要钥匙的话，随便设个值
+proxy = ""
+# 有些接口默认会先思考，要在 extra_body 里关思考，首字才快。字段名看服务商文档，例：
+# extra_body = { thinking = { type = "disabled" } }         # 平时合并进请求体
+# extra_body_think = { thinking = { type = "enabled" } }    # 开思考（[deep] 用快模型时）合并进请求体
+keepalive_idle_s = 15              # 长连接空闲超过这么久不再复用
+price_miss_per_m = 0               # 单价（美元 / 百万 token）：输入没命中缓存；三个都填了才会计入 [budget]，0 = 不计
+price_hit_per_m = 0                # 输入命中缓存
+price_out_per_m = 0                # 输出
+
+[asr]
+# 本机转写（whisper.cpp）。装：brew install whisper-cpp；模型从 https://huggingface.co/ggerganov/whisper.cpp 下载
+model = "~/models/ggml-large-v3-turbo.bin"         # 必填：转写模型
+vad_model = "~/models/ggml-silero-v5.1.2.bin"      # 人声检测模型；文件不在就不用
+whisper_server = "/opt/homebrew/bin/whisper-server"   # Intel Mac 一般在 /usr/local/bin
+whisper_cli = "/opt/homebrew/bin/whisper-cli"
+engine = "server"                  # server（常驻，推荐）| cli | faster_whisper
+server_port = 8796
+aux_server_port = 8795             # 第二台 whisper-server：专转主人声道和按镜腿的 60 秒，不挡提词；每台常驻约 1.8 GB 内存，0 = 不起
+language = "zh"
+beam_size = 1                      # 1 = 贪心（60 秒音频 2.8 秒）；5 = 束搜索（3.6 秒，实测结果一样）
+target_peak_dbfs = -3.0            # 转写前把峰值放大到这里（眼镜麦克风电平低）
+max_gain = 60.0                    # 最多放大这么多倍
+l0_audio_ctx = 512                 # 逐句转写的窗：512 ≈ 10 秒，单句 p50 0.69 秒（默认 30 秒窗要 2.0 秒）；0 = 默认窗
+l0_prompt = "以下是普通话的对话。"   # 逐句转写的引导文字（让短句也出简体、带标点）
+owner_audio_ctx = 1024             # 主人声道认口令的窗：1024 ≈ 20 秒，45 条口令认出 44 条、1.23 秒/句
+owner_prompt = "以下是普通话的对话。开始会议模式。开始聊天模式。结束场景。帮我看看。"   # 带口令词认出率更高（44/45，不带 38/45）
+
+[voice]
+# 所有朗读的声音（core/speech.py）。没配音色、没钥匙、合成失败都会自动退回 Mac 自带的 say
+engine = "volc"                    # volc = 火山引擎豆包语音；mac = 一直用 Mac 自带的
+voice_id = ""                      # 火山音色 ID（控制台音色库里的官方音色，或你自己的复刻音色）；空 = 用 Mac 自带的
+fallback_voice_id = ""             # voice_id 合成失败时换这个音色再试；空 = 直接退 Mac
+resource_id = ""                   # 空 = 按音色自动选（官方 2.0 音色 seed-tts-2.0，复刻音色 seed-icl-2.0）
+key_name = "VOLC_SPEECH_API_KEY"
+proxy = ""
+speed = 0                          # 语速 -50..100，0 = 正常
+volume_pct = 30                    # 朗读音量 %
+timeout_s = 4                      # 等首包 / 两包之间最长秒数，超了退回 Mac
+prompt_mute = true                 # 关掉眼镜系统的提示音（「拍照模式开启」那类），朗读改走闹钟流；代价：通知声一起静
+volc_route = "auto"                # auto：先试 HTTP 合成，账号没开通「语音合成 2.0」就改走实时接口；http / realtime = 强制
+keep_warm_s = 60                   # 连接留热秒数（留热期内首包约 0.5 秒，冷连约 1.5～2 秒）；0 = 每句新连
+mac_voice = "Tingting"             # say -v '?' | grep zh_CN 看可选的
+queue = "auto"                     # 每段排在正在放的后面，不掐字（要眼镜 App ≥ 0.5.4、手机 App ≥ 0.7.5）；off = 一律等上一段放完
+queue_wait_max_s = 20              # 等上一段放完最多等这么久
+# 某个模式想用别的声音，加一小节覆盖，例：
+# [voice.walk]
+# voice_id = ""
+
+[mirror]
+url = ""                           # 桌面镜像页（录屏用，hud_mirror/）的地址，例 "http://127.0.0.1:8799"；空 = 不用
+
+[phone]
+url = "http://127.0.0.1:8765"      # 数据线（adb forward tcp:8765 tcp:8765）
+prefer = "auto"                    # auto = 数据线优先，不通就走 Tailscale | usb | remote
+remote_url = ""                    # 手填手机的 Tailscale 地址，如 "http://100.64.0.2:8765"；空 = 用插线时自动缓存的
+poll_interval_s = 0.15             # 走数据线时多久问一次镜腿事件
+http_timeout_s = 15
+link_check_s = 10                  # 多久查一次该走哪条路；数据线插回来自动切回
+remote_codec = "opus"              # 走 Tailscale 时声音压成 Opus | none
+remote_kbps = 24                   # Opus 码率：转写效果和不压缩持平，两路约 34 MB/小时
+remote_events_wait_ms = 10000      # 走 Tailscale 时镜腿事件用长轮询，每次最多等这么久
+
+# ==================================================================== 二、调参（默认值能直接用）
+
+[keys]
+keycodes = [80]                    # 镜腿按键的键码（KEYCODE_FOCUS）
+short_max_ms = 1500                # 按下到抬起短于它 = 短按（快反）
+long_min_ms = 600000               # 按住这么久 = 长按开关场景；给很大的值 = 停用（戴眼镜时手一压就 2 秒，容易误触）
+double_click_ms = 450              # 两次短按间隔 ≤ 它 = 双击（唤醒 / 关上）；单击因此慢约 0.6 秒。0 = 不认双击
+double_click_slack_ms = 150        # 单击再多等这么久，抵消事件轮询的抖动
+
+[display]
+text_zones = "auto"                # 镜片分快慢两区：auto = 看手机 App 支不支持 | on | off
+ack_text = "…"                     # 短按一收到先上镜，表示收到了；"" = 不提示
+max_lines = 2                      # 快反最多几行
+max_line_width = 16                # 每行最多几个汉字宽（ASCII 算半个）
+
+[fast]
+# 快反：按一下镜腿 → 拍照 + 最近的声音 → 一句提示
+model = "gemini-3.6-flash"         # 实测中位 2.3 秒、不思考；3.8 Flash 中位 3.6～5.2 秒，思考关不干净
+fallback_models = ["gemini-3.6-flash", "gemini-3.8-flash"]   # 主模型报错时依次换
+thinking_level = "minimal"         # minimal / low / medium / high；off = 不思考；空 = 模型默认
+media_resolution = "MEDIA_RESOLUTION_MEDIUM"   # 照片喂给模型的分辨率
+audio_seconds = 60                 # 取最近多少秒的声音
+send_photo = true                  # 带不带照片
+photo_w = 1920
+photo_h = 1080
+photo_q = 80                       # JPEG 质量
+collision_detect = true            # 眼镜系统同时也在拍照时，等它拍完再补拍一次
+speak = true                       # 把 say 那句念出来
+tts = "auto"                       # auto = 先让眼镜念，不行就电脑合成后推过去 | glass | mac
+mac_voice = "Tingting"
+timeout_s = 25
+price_in_per_m = 0.50              # 单价（美元 / 百万 token），只用来估算花费；换模型请照官方价改
+price_out_per_m = 3.00
+
+[owner]
+speech_rms_dbfs = -42.0            # 主人声道高于它 = 主人在说话（实测本人 -22～-28，旁人 -50 以下）
+
+[tap]
+enabled = true                     # 后台持续把声音拉到本机，按下镜腿时不用等
+interval_s = 0.3                   # 场景开着时多久拉一次
+idle_interval_s = 1.0              # 待命 / 暂停时多久拉一次
+remote_interval_s = 1.0            # 走 Tailscale 时多久拉一次
+
+[glasswatch]
+enabled = true                     # 眼镜端 App 掉线时让手机重新拉起
+stale_s = 12                       # 心跳（每 5 秒一次）停这么久算掉线；误判时重拉没有副作用
+check_s = 2                        # 多久查一次
+retry_s = 60                       # 失败后隔多久再试；连续 3 次失败就停手并念一句
+install_fallback = true            # 手机 App 0.5.2 专用：拉不起来时改用重装冷启动
+
+[slow]
+# 慢思考：后台用 codex CLI 想深一点，给后面的快反和提词出「指挥单」
+enabled = true
+codex = "codex"                    # codex 命令的路径；没装就把 enabled 设成 false
+sandbox = "read-only"              # 只让它想，不让它动你的电脑：旁人说的话会进提示词，别改成可写
+timeout_s = 180
+attach_photo = true
+ephemeral = true                   # 不在 ~/.codex/sessions 留会话文件
+extra_args = []                    # 例 ["-m", "模型名"]；空 = 沿用你 codex 里平时的模型和思考档，其他配置一概不带
+directive_ttl_min = 30             # 指挥单多少分钟后过期
+
+[scene]
+# 场景模式：持续听写 + 逐句提词 + 定时拍照 + 定时慢思考
+# —— 听写和断句
+l0_enabled = true                  # 持续转写；关掉只剩拍照和定时器
+l0_mode = "vad"                    # vad = 按停顿断句 | chunk = 每 chunk_s 秒切一块（手机 App 太老时自动用它）
+l0_poll_s = 0.1                    # 多久看一次有没有新声音
+chunk_s = 10                       # 切块模式每块几秒
+vad_engine = "silero"              # 人声检测：silero（看像不像人声，底噪高也准）| energy（能量门，回退用）
+vad_pause_s = 0.6                  # 停顿这么久截一句
+vad_max_utt_s = 8.0                # 单句最长秒数，到了在最近的低谷处强切
+vad_utt_min_voiced_s = 0.4         # 一句里人声不到这么久 = 咳嗽 / 碰撞声，丢掉
+vad_pre_roll_s = 0.3               # 句首往前多带这么久，别切掉第一个字
+vad_post_roll_s = 0.2              # 句尾往后多带这么久
+vad_on = 0.5                       # Silero 概率 ≥ 它才开一句
+vad_off = 0.35                     # 句子里低于它算停顿
+vad_gain_target_dbfs = -6.0        # 喂 Silero 前自动增益到这个峰值
+vad_gain_max = 100.0               # 自动增益最多多少倍
+vad_prime_s = 10                   # 开场景时先用最近这么多秒估底噪
+vad_abs_dbfs = -68.0               # 能量门：至少这么响才算人声
+vad_margin_db = 8.0                # 能量门：且比底噪高这么多
+vad_floor_cap_dbfs = -45.0         # 能量门：底噪估计封顶（封太低时安静屋里的停顿也会过门槛）
+vad_min_voiced_s = 0.5             # 切块模式一块里人声不到这么久 = 静音块
+# —— 抢跑：停顿 0.3 秒就先转写、先调模型，截句确认后直接用
+early_pause_s = 0.3                # 0 = 关
+early_prompt = true                # 抢跑转写像在问主人时，先调提词模型
+early_questions_only = true        # 只对问句抢跑调模型
+early_reuse_asr = true             # 截句时没再出现人声就复用抢跑的转写
+# —— 口令（走主人声道，要核实才执行，防止转写把引导文字照抄成口令）
+owner_asr = true                   # 主人声道有声音时另转一遍认口令
+owner_cmd_verify = true
+owner_cmd_fuzzy = 0.75             # 和口令的拼音相似度 ≥ 它就算
+owner_cmd_corroborate = 0.7        # 另一路转写里也要有相似度 ≥ 它的口令
+owner_cmd_min_voiced_s = 0.3       # 人声至少这么久
+owner_cmd_cps = [1.2, 15.0]        # 每秒字数要在这个范围（4 个字盖着 4 秒人声 = 照抄来的）
+# —— 慢思考和拍照
+slow_interval_s = 90               # 定时慢思考的间隔（60～120）
+photo_default_s = 10               # 慢思考给出拍照策略之前，每几秒拍一张（画面没变只存档，不花钱）
+photo_silent_floor_s = 60          # 慢思考说「不拍」时也保底这么久拍一张
+photo_min_s = 5                    # 拍照间隔的下限 / 上限
+photo_max_s = 120
+photo_min_gap_s = 5                # 转头 / 有人开口提前拍时，离上一张至少隔这么久
+dedup_max_dist = 8                 # 和上一张送模型的照片差异（dHash 距离）≤ 它 = 没变，不送
+head_poll_s = 1.0                  # 多久读一次头动和佩戴信号
+head_still_s = 0.5                 # 头静止这么久再拍
+head_still_max_wait_s = 2.0        # 最多等头稳这么久
+blur_check = true                  # 算清晰度
+blur_min_sharp = 15                # 低于它算糊（实测糊的 ≤ 12，清楚的 ≥ 18.7）
+blur_retake = true                 # 糊了补拍一张
+photo_source = "glass_hires"       # glass_hires = 眼镜 App 自己开摄像头（没有快门声）| phone_photo = 手机 SDK 系统拍照
+glass_hi_w = 1280                  # 高清照片尺寸（传感器方向，回来是竖图）；要看清小字改 1920 × 1080，传得更慢
+glass_hi_h = 720
+glass_hi_q = 70                    # 定时拍的 JPEG 质量
+glass_hi_q_press = 85              # 按镜腿拍的 JPEG 质量
+glass_press_hires_s = 4.0          # 按镜腿时高清这么久没回来，先用小图答
+glass_preview_max_age_s = 2.0      # 顶上的小图最多多旧
+glass_same_max_skip_s = 60         # 画面没变最多连着省这么久，到点照拍一张
+glass_blur_min_sharp = 15          # 高清帧的糊门槛
+glass_bg_photo = "press"           # 眼镜相机开不了时：press = 只有按镜腿退回系统拍照 | all = 都退回 | none = 都不拍
+# —— 佩戴、回声、会议
+wear_pause = true                  # 摘下眼镜自动暂停
+wear_off_s = 60                    # 连续没戴这么久 → 暂停
+wear_on_s = 10                     # 连续戴着这么久 → 恢复（手持会短暂报戴着，所以别太短）
+wear_mic_off_s = 180               # 摘下这么久关麦克风省电；0 = 不关
+speak_notices = false              # 场景内的状态提示要不要念出来（念的时候会漏听对方）
+echo_guard = true                  # 眼镜放声音时不转写，免得听到自己
+echo_tail_s = 0.5                  # 放完后再多屏蔽这么久；还有漏回声就调到 1.0
+meeting_external = true            # 会议模式也调外部模型；false = 会议只在本机转写
+
+[scene.kind_words]                 # 主人说了这些就切场景种类
+"会议" = ["开始会议模式", "切到会议模式", "进入会议模式", "切换会议模式"]
+"聊天" = ["开始聊天模式", "切到聊天模式", "进入聊天模式", "切换聊天模式"]
+"通用" = ["开始通用模式", "切到通用模式", "进入通用模式", "切换通用模式"]
+
+[prompter]
+# 逐句提词：对方每说完一句判一次，要提就给 ≤ 2 行上镜，只显示不念。延迟用 tools/latency_report.py 看
+enabled = true
+provider = "fastllm"               # fastllm（首字 p50 约 0.3 秒，没配好自动用 Gemini）| gemini（约 1 秒）
+fast_model = ""                    # 空 = [fastllm] model
+hedge_after_s = 1.0                # 快模型这么久没首字或报错 → 补发 Gemini，谁先出用谁；0 = 不补发
+gemini_backup = "off"              # 双发：off | nonq（不是问句时）| all。漏提少一点，花费约 3 倍
+route_rule = true                  # 按「是不是在问主人」选下面两份提示词
+fast_prompt_q = "prompter_q.md"    # 问句版。提示词在 brain/prompts/，改了下一句就生效
+fast_prompt_s = "prompter_s.md"    # 非问句版（允许跳过）
+gemini_prompt_q = "prompter.md"
+gemini_prompt_s = "prompter.md"
+fact_guard = true                  # 对话里没出现过的数字、人名换成「X」，防编造
+early_show = "confirm"             # 抢跑的提词：confirm = 截句确认后上镜 | immediate = 出字就上镜
+early_wait_s = 3.0                 # 等截句确认最多这么久
+model = "gemini-3-flash-preview"   # Gemini 这一路的模型（首字 p50 981 / p90 1179 毫秒）；下线了会自动走 [fast] fallback_models
+context_s = 90                     # 喂最近多少秒对话
+context_max_chars = 2500
+profile_max_chars = 1500           # 主人档案（brain/profile.md）带多少字
+min_chars = 4                      # 不到这么多字的话（嗯 / 好的）不判
+recent_n = 4                       # 记住最近几条提词，防重复
+max_inflight = 2                   # 同时最多几句在判
+max_age_s = 6.0                    # 说完超过这么久才转出来的话不再提词；0 = 不限
+push_every_s = 0.3                 # 边出字边推镜片的间隔
+first_push_chars = 6               # 第一次上镜至少几个字
+hold_after_fast_s = 8              # 快反上镜后这么久内提词不盖掉它
+skip_word = "跳过"
+temperature = 0.3
+max_output_tokens = 128
+timeout_s = 8
+display_wait_s = 4                 # 等最后一次推镜片回包最多多久（只影响记录）
+
+[ktv]
+# 跟读滚动提词：主人一开口，镜片跟着往下走，快说完时自动续写
+enable = true                      # false = 提词两行静态挂着
+cols = 20                          # 一行几个字
+rows = 4                           # 镜片上同时几行
+open_max_lines = 3                 # 开头最多几行
+size_sp = 0                        # 字号；0 = 按镜片宽度自动算
+size_default_sp = 21               # 还不知道镜片宽度时的字号
+size_pad_cols = 1                  # 算字号时两边留几个字宽
+roll = "auto"                      # 滚动写法：auto = 眼镜 App 支持才用 | on | off
+roll_min_glass_ver = "0.4.0"
+roll_max_hz = 2                    # 只更新「说到哪」的帧每秒最多几次
+color = "#00FF00"                  # 没念的字
+dim_color = "#008000"              # 念过的字
+note_color = "#007000"             # 策略行
+note_mark = "◇"                    # 老眼镜 App 上策略行前的记号
+hide_hud = true                    # 场景开着时关掉眼镜顶部的调试小字
+start_voiced_s = 0.3               # 主人说了这么久 = 开口了，稿子冻结
+gap_bridge_s = 0.3                 # 字间这么短的停顿也算在说
+rate_cps = 4.2                     # 主人语速（字 / 秒）
+rate_adapt = true                  # 按转写结果自动校语速
+scroll_lag_chars = 1.0             # 估计念完一行再多几个字才滚走
+align = true                       # 用转写结果校正念到哪
+align_every_s = 1.0                # 多久校一次
+align_min_sim = 0.55               # 相似度低于它（没照着念）就不校
+cont_when_left_lines = 1.5         # 剩下不到几行就续写
+cont_lines = 2                     # 每次续几行
+max_round_lines = 8                # 一轮最多几行
+cont_prompt = "ktv_cont.md"        # 续写提示词
+end_pause_s = 1.5                  # 主人停这么久 = 答完了，收住
+other_voice_s = 0.6                # 对方又开口这么久，收住
+refresh_keep_sim = 0.6             # 新开头和镜片上的相似度 ≥ 它就不换，免得闪
+partial_asr = true                 # 对方还在说时就边听边转
+partial_every_s = 1.0              # 多久转一次
+partial_pause_s = 0.2              # 停这么短也转一次
+partial_min_voiced_s = 0.8         # 至少说了这么久才转
+partial_max_s = 6.0                # 半句超过这么久就不再转，等截句
+partial_gpu_ratio = 1.0            # 两次之间至少隔上次耗时的几倍（机器忙时自动放慢）
+partial_no_fallback = true         # 不让 whisper 反复重解半句话（0.6 秒会变 4～5 秒）
+pre_prompt = true                  # 对方说话中就预写开头
+live_read = true                   # 对方说话时显示「像要问：… / 策略：…」
+read_min_new_chars = 8             # 新增这么多字才刷一次
+read_every_s = 1.5                 # 最快多久刷一次
+read_keep_sim = 0.6                # 意思没变就不刷
+read_prompt = "ktv_read.md"
+
+[sentinel]
+# 哨兵：判断要不要主动介入（对方提问、长篇大论、主人说了指令词）
+enabled = true
+interval_s = 25                    # 多久判一次
+cooldown_s = 45                    # 两次介入至少隔这么久
+monologue_s = 30                   # 对方连续说这么久算一个事件
+command_words = ["帮我看看", "帮我看一下", "提醒我", "记一下", "帮我记", "帮我查"]   # 主人说了就直接介入
+
+[modes]
+# 常驻三态（run.py --resident）：待命 / 场景 / 漫游。双击镜腿唤醒 / 关上，「名字 + 动作词」切换；命令行切：brain/tools/mode.py
+wake_mode = "last"                 # 双击唤醒到：last = 上次用的 | scene | walk
+restore = "last"                   # 进程重启后：last = 回到上次的模式 | standby
+ctl_port = 8783                    # 本机切模式口（只绑 127.0.0.1）；0 = 不开
+standby_mic_off = true             # 待命时关麦克风
+standby_listen = false             # 待命时也听口令（更费电）
+wear_standby_s = 0                 # 摘下多久回待命；0 = 同 [scene] wear_mic_off_s
+voice_cooldown_s = 3.0             # 切换后这么久内不认第二次口令
+max_gap_chars = 6                  # 名字和动作词最多隔几个字
+confirm_say = true                 # 切换后念一声
+
+[modes.words]                      # 动作词；前面要叫助手名字，例「Nova，出去走走」
+walk = ["出去走走", "回去走走", "出发", "陪我走走", "逛逛"]   # 「回去走走」是「出去走走」常见的误听
+scene = ["开工", "帮我听着", "提词"]
+standby = ["休息", "下班", "先这样", "关上", "关掉"]
+eq = ["情商模式"]                   # 场景 + eq 包
+plain = ["正常模式"]                # 场景 + plain 包
+
+[rec]
+# 第一视角录像（要眼镜 App ≥ 0.5.5、手机 App ≥ 0.7.6）。拉回电脑：python3 brain/tools/rec/pull.py
+enabled = true
+auto = ["walk", "eq"]              # 进这些模式自动录：walk = 漫游 / eq = 场景 + eq 包 / scene = 场景 + 其他包；[] = 不自动录
+w = 1280                           # 传感器方向，存下来是 720×1280 竖图
+h = 720
+fps = 30
+kbps = 6000
+hud_fps = 15                       # 镜片画面的帧率
+seg_s = 60                         # 每段几秒
+max_min = 40                       # 单条最长几分钟
+voice = true                       # 口令「开始录像 / 停止录像」（不用叫名字）
+resume_max = 3                     # 手机端自己停了时，每次进模式最多续录几次
+
+[budget]
+max_usd_per_hour = 2.0             # 按钱记账的模型每小时估算花费上限；超了自动提词暂停，按镜腿照常。≤ 0 = 不限
+max_slow_calls_per_hour = 40       # codex 每小时次数上限
+
+[strategy]
+# 策略线：镜片上方 2 行暗字，提示下一步往哪说、对方可能接着问什么
+enable = true
+next_every_s = 5.0                 # 主人说话时多久看一次
+next_min_new_chars = 6             # 主人新说了这么多字才刷
+guess_hit_min = 0.5                # 预判的问题有这么大比例对上 = 猜中，备好的答案直接上镜
+guess_ttl_s = 90                   # 预判多久过期
+
+[deep]
+# 对话中的慢脑：对方每说完一句就多想一步，结果喂给提词和策略线
+enable = true
+provider = "gemini"                # gemini | fastllm（开思考，用 [fastllm] extra_body_think）
+fast_model = ""                    # 空 = [fastllm] model
+gemini_model = "gemini-3-flash-preview"   # 实测耗时 p50 2.3 / p90 2.5 秒，猜下一问最准
+gemini_thinking = "low"            # medium 慢到 p50 6.3 秒、不更准
+fallback = "fastllm"               # 主模型报错时换这一家
+trigger = "both"                   # other = 对方说完想一次 | both = 主人答完也想一次
+timeout_s = 12
+max_s = 15                         # 超过这么久就作废
+active_window_s = 90               # 这么久内有对方说话 = 对话中，定时慢思考让位
+show_s = 60                        # 镜片上留多久
+
+[pack]
+# 背板包（brain/packs/）：换一套提示词和镜片界面。运行中切：python3 brain/tools/pack.py eq | plain | list
+name = "plain"                     # plain = 标准版 | eq = 情商包（带演示仪表）
+ctl_port = 8781                    # 本机切包口（只绑 127.0.0.1）；0 = 不开
+
+[pack.eq]
+# 「说谎概率」仪表只是演示效果，不是真的测谎，界面上一直标着 DEMO
+gauge = "model"                    # model = 用模型给的疑点分 | preset = 走一条预设曲线（拍演示用）
+
+[hud]
+send = "auto"                      # 镜片图形界面：auto = 手机和眼镜 App 都支持才发 | on | off
+min_glass_ver = "0.5.0"
+
+[walk]
+# 漫游陪伴（run.py --walk，或常驻三态里切）：边走边看、语音闲聊
+name = "Nova"                      # 助手名字；叫它 = 说给它听。人设在 brain/packs/walk/walk.md
+name_alias = ["Nora", "Norra", "Norva", "Novia", "Nowa", "Nelva", "诺娃", "诺瓦"]   # 转写可能写成的样子（改名字时一起改）
+place = ""                         # 你大概在哪，例「某市某区某路附近」；空 = 用手机定位
+place_source = "auto"              # auto = place 空时用手机定位 | config = 只用手填的
+model = ""                         # 空 = 同 [fast] model
+reply_text_model = "auto"          # 不用看画面的回话走快模型：auto = [fastllm] model；空 = 都走多模态模型
+reply_image_fresh_s = 30           # 这么久内看过画面、话又不像在问眼前的 → 回话不附图
+media_resolution = "MEDIA_RESOLUTION_LOW"   # 照片按低分辨率喂（约 280 token 一张）
+# —— 看
+frame_source = "glass_frames"      # glass_frames = 眼镜 App 自己开摄像头（≥ 0.5.3，没有快门声）| phone_photo = 手机 SDK 定时拍照
+photo_interval_s = 4               # phone_photo 时每几秒拍一张
+glass_fps = 1                      # 眼镜每秒最多传几帧
+glass_w = 640                      # 传感器方向，转正后是 480×640 竖图
+glass_h = 480
+glass_q = 60                       # JPEG 质量（q60 一张约 23 KB）
+glass_thr = 0.15                   # 画面变化超过它才传
+glass_keep_s = 5                   # 没变化也至少这么久传一帧
+glass_kbps = 200                   # 传图码率上限（蓝牙上行约 1 Mbps，录音已占 256 kbps）
+glass_rot = "auto"                 # 转正角度；画面倒了改成 90（场景模式也用它）
+glass_lease_s = 60                 # 大脑这么久没来取，手机自动关相机
+glass_blur_min_sharp = 13.5        # 小图的糊门槛
+glass_photo_fallback = false       # 眼镜相机起不来时改用手机拍照（有快门声）
+change_thr = 0.2                   # 画面差异 ≥ 它 = 有新东西（实测同一画面 ≤ 0.13）
+# —— 说
+min_gap_s = 10                     # 两次主动搭话至少隔这么久；没人接话会自动降频
+idle_chat_s = 40                   # 大家都安静这么久，它可以起个话头
+barge_min_s = 0.25                 # 主人开口这么久，助手立刻停嘴
+# —— 主人在跟别人聊天时转「旁听」（只打字不出声）
+conv_window_s = 30                 # 看最近这么多秒
+conv_other_min_s = 1.5             # 旁人说了这么久
+conv_owner_min_s = 1.0             # 主人说了这么久
+conv_switch_min = 2                # 且来回这么多次 → 旁听
+text_exit_other_s = 20             # 旁人这么久没声音 → 恢复出声
+text_exit_quiet_s = 12             # 两边都安静这么久 → 恢复出声（叫名字立刻恢复）
+# —— 位置（有 AMAP_API_KEY 时用高德，没有就用手机地址 + 联网搜索）
+loc_interval_s = 60                # 多久问一次手机定位
+loc_move_m = 150                   # 估计走出这么远就提前问
+loc_requery_m = 400                # 联网搜索：走出这么远才重查（一次约 $0.04～0.07）
+amap_proxy = ""
+amap_regeo_move_m = 150            # 高德：走出这么远重查在哪条路
+amap_around_move_m = 400           # 高德：走出这么远重查附近
+# —— 界面和佩戴
+skin = "os"                        # 镜片皮肤
+wear_off_s = 20                    # 摘下这么久 → 暂停
+wear_on_s = 8                      # 戴回这么久 → 继续
+
+[store]
+logs_dir = "logs"                  # 存档目录，相对 brain/
+save_audio = true                  # 每次快反存一份 60 秒录音（约 1.9 MB）
+
+[pages]
+# 自定义页面（docs/CUSTOM_HUD.md）：大脑启动时就把这一页盖到镜片上；空 = 不自动开，用 tools/page.py push 手动开
+autostart = ""
+skin = ""                          # 空 = 页面自己定；或 pages/skins/ 里的皮肤名
+
+# 连续意识流（python3 brain/run.py --stream，说明见 stream/README.md）。全部可配的项和默认值在 stream/mind.py 的 DEFAULTS
+[stream]
+glasses = false                    # true = 镜片和耳边真的送到 [phone] 那台手机
+[stream.model]
+provider = "codex"                 # 或 "http"（OpenAI 兼容）：再填 base_url、name、key_name、usd_in_per_m、usd_out_per_m
+name = ""                          # 留空 = 用你 codex 账号自己的默认模型。我们自己跑的是 GPT-6.3 Astra，账号里有的话填 "gpt-6.3-astra"；填了用不了会自动退回默认。http 必须填
+effort = "medium"
+[stream.attention.model]           # 睡着时每来一批新东西快速判断一次要不要醒，用什么模型；没写的照抄 [stream.model]
+effort = "low"
+timeout_s = 15

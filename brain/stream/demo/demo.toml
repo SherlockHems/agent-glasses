@@ -1,0 +1,9 @@
+# 演示用的配置：python3 brain/run.py --stream --config brain/stream/demo/demo.toml（night.sh 会替你带上）
+[mirror]
+url = "http://127.0.0.1:8799"          # 镜片上的字抄一份给浏览器
+
+[stream.inputs.glasses]
+logs = "{ROOT}/demo_logs"              # 喂料程序写的假漫游日志，不看真眼镜的
+
+[stream.inputs.health]
+port = 8798

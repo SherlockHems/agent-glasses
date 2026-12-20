@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>意识流</title>
+<style>
+:root{--ink:#cfe3ee;--dim:#6d8797;--faint:#587382;--line:#16232b;--cold:#8fe0ff;--core:#e8fbff;--gold:#b59a62;--bad:#d77b7b}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(1100px 700px at 50% 34%,#0d1b24 0,#081016 55%,#05090c 100%);color:var(--ink);
+ font:15px/1.65 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;font-weight:300;overflow:hidden;font-variant-numeric:tabular-nums}
+#app{height:100%;display:grid;grid-template:auto 1fr auto/minmax(250px,1fr) minmax(420px,1.9fr) minmax(270px,1.05fr);gap:0 36px;padding:22px 34px}
+header{grid-column:1/-1;display:flex;gap:26px;align-items:baseline;color:var(--dim);font-size:12.5px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+#clock{margin-left:auto;font-size:20px;color:var(--core);font-weight:200;letter-spacing:.06em}
+h2{font-size:11.5px;font-weight:400;letter-spacing:.22em;color:var(--dim);margin:18px 0 10px}
+.col{overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.list{overflow-y:auto;flex:1;scrollbar-width:none;min-height:0}
+.list::-webkit-scrollbar{display:none}
+#in{-webkit-mask-image:linear-gradient(#000 78%,transparent);mask-image:linear-gradient(#000 78%,transparent)}
+.ev{display:grid;grid-template-columns:44px 36px 1fr;gap:8px;padding:5px 0;font-size:13px;color:var(--dim);line-height:1.5;animation:in .8s}
+.ev i{font-style:normal;color:var(--faint)}
+.ev.w1{color:#9fb5c1}.ev.w2{color:var(--ink)}.ev.w3{color:var(--core);text-shadow:0 0 14px #8fe0ff66}
+.ev span{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;word-break:break-word}
+#now{display:flex;gap:30px;align-items:center;padding:22px 0 20px;border-bottom:1px solid var(--line)}
+#ring{flex:0 0 132px;height:132px;position:relative}
+#ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+#ring circle{fill:none;stroke-width:1.5;stroke:var(--line)}
+#ring .go{stroke:var(--cold);stroke-width:2;filter:drop-shadow(0 0 5px #8fe0ff99)}
+#ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:11.5px;color:var(--dim);line-height:1.4}
+#ring strong{display:block;font-size:25px;font-weight:200;color:var(--core)}
+#now.busy #ring svg{animation:spin 2.4s linear infinite}
+#think{font-size:23px;line-height:1.62;font-weight:300;color:var(--core)}
+#meta{margin-top:12px;font-size:13px;color:var(--dim)}
+.t{padding:13px 0;border-bottom:1px solid #101b22;display:grid;grid-template-columns:50px 1fr;gap:12px;animation:in 1s}
+.t time{color:var(--faint);font-size:12.5px;padding-top:2px}
+.t p{color:#b7cad5}.t small{display:block;font-size:12.5px;color:var(--dim);margin-top:3px}
+.t.speak p{color:var(--core)}
+.tag{color:var(--cold)}.tag.want{color:var(--gold)}.tag.err{color:var(--bad)}
+#lens{height:96px;border:1px solid var(--line);border-radius:10px;display:grid;place-content:center;text-align:center;padding:0 20px;color:var(--core);font-size:17px;
+ background:linear-gradient(160deg,#0b161d,#070d11);opacity:.5;transition:opacity 1s}
+#lens.on{opacity:1;box-shadow:inset 0 0 34px #8fe0ff14}
+.r{padding:8px 0;font-size:13px;color:#9fb5c1;border-bottom:1px solid #101b22;line-height:1.5;word-break:break-word}
+.r time{color:var(--faint);margin-right:8px}
+footer{grid-column:1/-1;display:flex;gap:30px;padding-top:13px;border-top:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+footer b{font-weight:300;color:var(--ink);font-size:16px;margin-right:5px}
+#empty{color:var(--dim)}
+@keyframes in{from{opacity:0;transform:translateY(-5px)}}@keyframes spin{to{transform:rotate(270deg)}}
+@media(max-width:1000px){body{overflow:auto}#app{display:block;height:auto}.list{max-height:60vh}header,footer{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<div id="app">
+ <header><span>连续意识流</span><span id="life"></span><span id="owner"></span><span id="clock"></span></header>
+ <section class="col"><h2>流进来的</h2><div class="list" id="in"></div></section>
+ <section class="col">
+  <div id="now"><div id="ring"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="62"/><circle class="go" cx="66" cy="66" r="62" stroke-dasharray="389.6"/></svg><div id="left"></div></div>
+   <div><div id="think"><span id="empty">还没有念头。先跑 python3 brain/run.py --stream</span></div><div id="meta"></div></div></div>
+  <h2>念头</h2><div class="list" id="th"></div></section>
+ <section class="col"><h2>镜片</h2><div id="lens"></div><h2>说过的和做过的</h2><div class="list" id="did"></div></section>
+ <footer id="sum"></footer>
+</div>
+<script>
+// 全部画面都从 stream.jsonl 一行行算出来。这一页不保存任何东西，也不能对它下命令。
+const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+const hm=t=>new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false,hour:'2-digit',minute:'2-digit'}), two=x=>String(x).padStart(2,'0');
+const dur=s=>{s=Math.max(0,Math.round(s));return s>=3600?`${s/3600|0}:${two((s%3600)/60|0)}:${two(s%60)}`:`${s/60|0}:${two(s%60)}`};
+const DO={write:'写了',append:'补写了',read:'翻了',delete:'收走了',research:'查',send_message:'发消息',spend:'花钱',order:'下单',other:'做别的',say_ear:'出声',say_lens:'上镜'};
+const OWNER={awake:'它觉得主人醒着',busy:'它觉得主人正忙',asleep:'它觉得主人睡了',unknown:'它还不确定主人在干什么'};
+const HEAR={now:'立刻叫醒',soon:'早点叫醒',note:'记着就行'};
+let pos=0,skew=0,last=null,wake=null,first=null,lens=null,due=0;const n={think:0,judged:0,timer:0,startled:0,nudged:0,silent:0,lens:0,ear:0,act:0,want:0};
+const put=(id,e,cap)=>{const b=$(id);b.prepend(e);while(b.childElementCount>cap)b.lastChild.remove()};
+function did(r,tag,cls,text){const e=el('div','r');e.append(el('time',0,hm(r.t)),el('span','tag '+cls,tag+' '),document.createTextNode(text||''));put('did',e,80)}
+function apply(r){
+ if(!first)first=r;
+ if(r.kind==='event'){const e=el('div','ev w'+r.weight);e.append(el('i',0,hm(r.t)),el('i',0,r.src),el('span',0,r.text));put('in',e,120)}
+ else if(r.kind==='glance'){n.judged++;if(r.verdict==='soon'&&!r.late)due=Math.min(due,r.t+r.in_s);
+  const e=el('div','ev '+(r.verdict==='now'?'w3':'w0'));e.append(el('i',0,hm(r.t)),el('i',0,'判断'),el('span',0,HEAR[r.verdict]+'：'+r.why));put('in',e,120)}
+ else if(r.kind==='wake'){wake=r;n[r.by]++}
+ else if(r.kind==='thought'){
+  if(last){const e=el('div','t'+(last.choice==='silent'?'':' speak')),d=el('div');
+   d.append(el('p',0,last.thought),el('small',0,(last.choice==='silent'?'没说。':'')+last.why));e.append(el('time',0,hm(last.t)),d);put('th',e,60)}
+  last=r;due=r.t+r.next_wake_s;n.think++;if(r.choice==='silent')n.silent++;
+  $('think').textContent=r.thought;
+  $('meta').textContent=(wake&&wake.by!=='timer'?`${wake.by==='startled'?'被惊醒':'耳朵叫它早点看'}：${wake.src}，${wake.cause}。`:'自己定的时间到了。')+(r.choice==='silent'?'没说。':'')+r.why;
+  $('owner').textContent=OWNER[r.owner]||''}
+ else if(r.kind==='say'){n[r.to]++;did(r,r.to==='ear'?'耳边':'镜片','',r.text);if(r.to==='lens')lens=r}
+ else if(r.kind==='act'&&r.state!=='start'){n.act++;did(r,(DO[r.do]||r.do)+(r.ok?'':'，没成'),r.ok?'':'err',r.path||r.text||r.error)}
+ else if(r.kind==='want'){n.want++;did(r,'想'+(DO[r.do]||r.do)+'，没权限','want',r.text||r.path)}
+ else if(r.kind==='tidy')did(r,'睡前整理','',r.tomorrow);
+ else if(r.kind==='error')did(r,'没想成','err',`${r.retry_s} 秒后再试`);
+ else if(r.kind==='start'&&r.resumed)did(r,'接上了','',`断了 ${dur(r.gap_s)}，从第 ${r.resumed} 轮接着想`);
+}
+function tick(){
+ const now=Date.now()/1000+skew;$('clock').textContent=new Date(now*1000).toLocaleTimeString('zh-CN',{hour12:false});
+ if(first)$('life').textContent='醒着 '+dur(now-first.t);
+ if(!last)return;
+ const thinking=!!(wake&&wake.t>last.t),left=due-now;$('now').classList.toggle('busy',thinking);
+ $('left').replaceChildren(...(thinking?[el('strong',0,'在想')]:[el('strong',0,dur(left)),el('span',0,'后自己醒')]));$('left').title=last.wake_why;
+ document.querySelector('.go').style.strokeDashoffset=thinking?300:389.6*(1-Math.min(1,Math.max(0,left/last.next_wake_s)));
+ $('lens').classList.toggle('on',!!(lens&&now-lens.t<20));$('lens').textContent=lens?lens.text:'';
+}
+async function pull(){
+ try{const r=await fetch('/stream/log?after='+pos),next=+r.headers.get('X-Next');skew=+r.headers.get('X-Now')-Date.now()/1000;
+  if(next<pos)return location.reload();
+  const text=await r.text();pos=next;for(const l of text.split('\n'))if(l)try{apply(JSON.parse(l))}catch(e){console.warn(e)}
+  $('sum').replaceChildren(...[['听了判断',n.judged],['想了',n.think],['自己醒',n.timer],['被惊醒',n.startled+n.nudged],['忍住没说',n.silent],['上镜片',n.lens],['耳边说',n.ear],['动手',n.act],['没权限就没做',n.want]]
+   .map(([k,v])=>{const s=el('span');s.append(el('b',0,v),k);return s}));
+ }catch(e){}
+ setTimeout(pull,1000)}
+pull();setInterval(tick,500);
+</script>
+</html>

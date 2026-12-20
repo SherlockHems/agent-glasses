@@ -1,0 +1,8 @@
+# plain = 实战版（core/pack.py）：不覆盖任何提示词、不改任何配置，只推 os 皮肤（想用眼镜端默认的 plain 皮肤就删掉下面 [hud] 整节）。
+# 这个目录里不要放 *.md：放了就会覆盖 brain/prompts/ 下的同名提示词。
+title = "实战版"
+
+[hud]                              # 进包时推一次
+skin = "os"
+mode = "场景"
+status = "LIVE"

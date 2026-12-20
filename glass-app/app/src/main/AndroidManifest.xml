@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 0.3.1 保活：前台服务（安卓 9+ 要 FOREGROUND_SERVICE；安卓 14 起 microphone 类型还要 FOREGROUND_SERVICE_MICROPHONE），
+         电池优化白名单申请（要有人在眼镜上点系统授权框），通知（安卓 13+ 运行时权限；没给只是通知栏不显示，前台服务照常） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 0.5.0 摄像头探针（只测不上线，手机发 cam_probe 才开）：相机权限要运行时授予（adb pm grant 或眼镜上点授权框）；
+         不要求设备一定有相机（required=false） -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- 0.5.5 录像拉取：眼镜开小 HTTP 给手机直连（INTERNET），看网卡 / Wi-Fi 状态；Wi-Fi P2P 自己建组（安卓 14 + target 28 要定位权限，
+         没授权时 P2P 这条路走不通，退回链路分块传） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@android:drawable/ic_btn_speak_now"
+        android:label="GlassEar"
+        android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+
+        <!-- 名字要和手机端 SessionConfig.glassesActivityName 一致：完整类名 dev.agentglasses.ear.MainActivity
+             （官方 CXRLSample 传的是「包名 + .activities.main.MainActivity」拼成的完整类名）。
+             nosensor = 用面板自然方向，不跟陀螺仪转。 -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|smallestScreenSize"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="nosensor">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 0.3.1：录音 / 心跳 / 链路由这个前台服务托着（类型 microphone），START_STICKY -->
+        <service
+            android:name=".EarService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="false" />
+    </application>
+</manifest>

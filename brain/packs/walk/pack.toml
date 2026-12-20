@@ -1,0 +1,14 @@
+# walk = 漫游陪伴（core/walk.py，python3 brain/run.py --walk 独立运行，不走场景模式）
+# 主人戴着眼镜出门走一圈：助手看他看到的、听他说的，用语音像朋友一样闲聊；主人跟别人对话时改成只在镜片上打字。
+# 人设是原创角色（默认名「Nova」，config.toml 的 [walk] name 可改），不用任何影视作品里的角色名、台词或设定。
+# 性格是俏皮、有立场、会唱反调的老朋友（不是恋人），提示词里有 10 组「好 / 坏」分寸示例。
+# 提示词专门压三个毛病：闲聊硬拐到地点 / 吃的、被激时编旧账、丧气话被岔开。
+# 提示词是本目录的 walk.md（{name} 会换成助手名字）；brain/prompts/ 下没有同名文件，切到这个包不会覆盖别的提示词。
+title = "漫游陪伴"
+
+[hud]                              # --walk 启动时推一次（带 boot=true）；status 由大脑推 LISTEN / THINK / VOICE / TEXT / IDLE / PAUSE
+skin = "os"                        # config.toml 的 [walk] skin 优先
+mode = "WALK"                      # 漫游里镜片显示「WALK · <助手名字>」（默认「WALK · Nova」），名字由 walk.py 拼上
+
+[walk]
+prompt = "walk.md"

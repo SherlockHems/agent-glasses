@@ -1,0 +1,49 @@
+# 边界：你一次写好，它在里面直接做，做完记账，不来问你。边界外的事它不做，只记一行 want（想做但没权限）。
+# 用法：cp brain/stream/grants.example.toml brain/stream/grants.toml 再改。没有自己那份时，用的就是本文件。
+
+[work]                     # 它自己的工作目录：<流目录>/work。只能在这里面读、写、整理、起草
+acts_per_day = 200         # 每种动作每天最多几次
+max_file_kb = 256
+# 在自己目录里删东西也只是挪进 work/.trash
+
+[web]
+research = true            # 联网查资料（只读网页，不登录、不提交）。查询词会离开你的电脑
+per_day = 20
+
+[say]
+lens = true                # 镜片上一行字
+ear = true                 # 耳边一句话
+ear_per_hour = 8           # 超了就不出声，记成 want
+
+[budget]                   # 到了就放慢，不会停：先把间隔拉长一倍，到顶后按最长间隔醒，只有十万火急才提前
+rounds_per_day = 400       # 每天最多想几轮
+glances_per_day = 3000     # 睡着时每来一批新东西都快速判断一次要不要醒，每天最多几次；到了就攒半分钟再判，不会不听
+usd_per_day = 5.0          # 按量付费的接口填这个，0 = 不看钱；codex 走订阅，不计钱
+
+[never]
+paths = ["private"]        # 工作目录里也不许碰的子目录
+
+# ---------------------------------------------------------------- 对外的事，默认全关
+# 打开前想清楚：它读得到陌生人发来的消息，消息里可能藏着骗它的话。一旦能对外发，骗成功一次就发出去了，收不回来。
+# 要开：allow = true，run 指向你自己写的脚本（JSON 从标准输入进去：do、to、path、text），only_to 写死能发给谁，per_day 压到最低。
+
+[outside.send_message]
+allow = false
+run = []                   # 例 ["python3", "/path/to/my_send.py"]
+only_to = []               # 空 = 不限，别留空
+per_day = 5
+
+[outside.spend]            # 花钱
+allow = false
+run = []
+per_day = 1
+
+[outside.order]            # 下单、预约
+allow = false
+run = []
+per_day = 1
+
+[outside.other]            # 其他一切
+allow = false
+run = []
+per_day = 1

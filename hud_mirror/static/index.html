@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>LATTICE · 镜片镜像</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #0a0; font: 12px Menlo, monospace; overflow: hidden; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: 32px; display: flex; align-items: center; gap: 8px;
+         padding: 0 10px; border-bottom: 1px solid #031; background: #000; z-index: 3; }
+  #bar b { color: #0c0; letter-spacing: 2px; margin-right: 8px; }
+  #bar button { background: #000; color: #0a0; border: 1px solid #052; font: 12px Menlo, monospace; padding: 3px 8px; cursor: pointer; }
+  #bar button.on { color: #000; background: #0a0; }
+  #bar .sp { flex: 1; }
+  #conn.ok { color: #0f0; } #conn.bad { color: #a60; }
+  #stage { position: fixed; top: 32px; left: 0; bottom: 0; right: 0; display: flex; align-items: center; justify-content: center; }
+  body.json #stage { right: 420px; }
+  #lens { display: block; outline: 1px dashed #021; }
+  #lens.pixel { image-rendering: pixelated; }
+  #lens.glow { filter: drop-shadow(0 0 2px rgba(0,255,0,.55)) drop-shadow(0 0 8px rgba(0,255,0,.25)); }
+  #json { position: fixed; top: 32px; right: 0; bottom: 0; width: 420px; border-left: 1px solid #031; overflow: auto;
+          display: none; padding: 6px 8px; box-sizing: border-box; color: #080; }
+  body.json #json { display: block; }
+  #json pre { margin: 0 0 8px; white-space: pre-wrap; word-break: break-all; border-bottom: 1px solid #021; padding-bottom: 6px; }
+  #json .t { color: #0c0; }
+  body.video #bar, body.video #json { display: none !important; }
+  body.video #stage { top: 0; right: 0; }
+  body.video #lens { outline: none; }
+  body.video { cursor: none; }
+  #gallery { display: none; position: fixed; inset: 32px 0 0 0; overflow: auto; padding: 12px; }
+  body.gallery #gallery { display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; }
+  body.gallery #stage { display: none; }
+  .cell { color: #0a0; }
+  .cell canvas { display: block; outline: 1px dashed #031; margin-top: 4px; }
+  .cell .ov { color: #0f0; } .cell .ov.bad { color: #f60; }
+  #help { color: #052; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b>LATTICE · MIRROR</b>
+  <span>放大</span>
+  <button data-scale="1">1×</button><button data-scale="2">2×</button><button data-scale="3">3×</button>
+  <button id="bPixel" title="按镜片原始 480×380 像素放大（一模一样）；关=高清重绘">像素</button>
+  <button id="bGlow" title="只加在页面上的辉光，不改像素">辉光</button>
+  <button id="bBoxes" title="调试：画元素框">框</button>
+  <button id="bVideo" title="只显示镜片画面（V / Esc 退出）">视频模式</button>
+  <button id="bJson">JSON</button>
+  <button id="bGallery" title="各组合一览 + 重叠检查">画廊</button>
+  <span class="sp"></span>
+  <span id="help">键：1/2/3 放大 · V 视频 · J JSON · P 像素 · G 辉光</span>
+  <span id="conn">…</span>
+</div>
+<div id="stage"><canvas id="lens" width="480" height="380"></canvas></div>
+<div id="json"></div>
+<div id="gallery"></div>
+<script src="hud.js"></script>
+<script src="/skins.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><link rel="icon" href="data:,"><title>NOVA 皮肤预览</title>
+<style>
+@font-face{font-family:NovaNum;src:url(fonts/Jura-Medium.ttf)}@font-face{font-family:NovaNumLight;src:url(fonts/Jura-Light.ttf)}
+@font-face{font-family:NovaCJK;src:url(fonts/NovaCJK-Regular.otf)}@font-face{font-family:NovaCJKLight;src:url(fonts/NovaCJK-Light.otf)}@font-face{font-family:NovaCJKMid;src:url(fonts/NovaCJK-Medium.otf)}
+canvas{-webkit-font-smoothing:antialiased}html,body{margin:0;background:#000;height:100%;overflow:hidden}body{display:flex;align-items:center;justify-content:center}#tip{position:fixed;left:12px;bottom:10px;color:#063;font:13px sans-serif}
+</style><canvas id="c"></canvas><div id="tip">1–6 换页　空格 重播　S 辉光</div>
+<script src="kit.js"></script><script src="nova.js"></script><script src="svg.js"></script>
+<script src="pages/1_boot.js"></script><script src="pages/2_recipe.js"></script><script src="pages/3_nav.js"></script><script src="pages/4_caption.js"></script><script src="pages/5_lyrics.js"></script><script src="pages/6_snap.js"></script>
+<script>
+// 预览页。?page=nav&scale=2；真机接法见 docs/SKIN.md。window.shot() 给导出脚本取帧用。
+const Q = new URLSearchParams(location.search), S = +Q.get('scale') || 2, cv = document.getElementById('c'), names = () => Object.keys(NOVA.pages);
+let ctx; const size = (s) => { cv.width = 480 * s; cv.height = 380 * s; ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.setTransform(s, 0, 0, s, 0, 0); };
+window.fontsOK = Promise.all(['20px NovaNum', '20px NovaNumLight', '20px NovaCJK', '20px NovaCJKLight', '20px NovaCJKMid'].map((f) => document.fonts.load(f, '早8N'))).then((r) => r.every((x) => x.length));
+window.shot = (name, t, s, o) => { if (cv.width !== 480 * s) size(s); else ctx.setTransform(s, 0, 0, s, 0, 0); const n = Array.isArray(name) ? NOVA.reel(ctx, name, t) : NOVA.frame(ctx, name, t, o || {}); return [cv.toDataURL('image/png').slice(22), n]; };
+if (!Q.get('headless')) fontsOK.then(() => {
+  size(S * devicePixelRatio); cv.style.width = 480 * S + 'px'; const hud = new NOVA.Hud({ demo: true }); let page = Q.get('page') || 'boot', last = 0;
+  const go = (p) => { page = p; hud.apply({ state: { hud: { skin: 'nova', page: p, data: {} } } }, performance.now()); }; go(page);
+  onkeydown = (e) => { const i = +e.key; if (i >= 1 && i <= names().length) go(names()[i - 1]); if (e.key === ' ') { hud.cur = null; go(page); } if (e.key === 's') cv.style.filter = cv.style.filter ? '' : 'drop-shadow(0 0 3px #0f08) drop-shadow(0 0 14px #0f04)'; };
+  (function loop(t) { requestAnimationFrame(loop); if (t - last < hud.frameGap()) return; last = t; if (hud.step(t)) hud.render(ctx, t); if (hud.cur && t - hud.cur.t0 > NOVA.pages[page].dur * 1000 - 600) go(names()[(names().indexOf(page) + 1) % names().length]); })(0);
+});
+</script></html>

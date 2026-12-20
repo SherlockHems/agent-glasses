@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "properties": {
+    "directive": {"type": "string", "description": "给下一次快反的口径：当前场景、对方意图、接下来该盯什么、快反该怎么说"},
+    "correction": {"type": "string", "description": "快反说错了就给一行更正（≤16 个汉字，不带「更正：」前缀），没错就空字符串"},
+    "addition": {"type": "string", "description": "快反没错但漏了更深一层的要点时，给一行补充（≤16 个汉字），没有就空字符串"},
+    "notes": {"type": "string", "description": "内部备注，不上镜"},
+    "photo_policy": {
+      "type": "object",
+      "description": "场景模式下眼镜怎么拍照：interval = 每 interval_s 秒一张（5～120）；silent = 沉寂，不拍",
+      "properties": {
+        "mode": {"type": "string", "enum": ["interval", "silent"]},
+        "interval_s": {"type": "integer", "description": "拍照间隔秒数，5～120；silent 时随便填"},
+        "watch": {"type": "string", "description": "接下来要盯的东西，一句话；没有就空字符串"},
+        "reason": {"type": "string", "description": "为什么这么定，一句话"}
+      },
+      "required": ["mode", "interval_s", "watch", "reason"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["directive", "correction", "addition", "notes", "photo_policy"],
+  "additionalProperties": false
+}

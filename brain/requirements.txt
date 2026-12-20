@@ -1,0 +1,10 @@
+# 大脑本身只用 Python 3.11+ 标准库。下面几个是可选的，缺了会自动退回，不影响启动。
+numpy            # 人声检测、图片比对
+onnxruntime      # Silero 人声检测；没有就退回能量门（吵的地方断句差很多，建议装）
+Pillow           # 照片去重、清晰度判断、镜片录像合成
+websockets       # 只有火山语音走实时接口时用
+certifi          # python.org 装的 Python 没有系统根证书时用
+
+# 外部程序：whisper-server / whisper-cli（brew install whisper-cpp）、codex CLI（慢思考用，可关）、
+# libopus（brew install opus；走 Tailscale 时压缩声音，没有就不压缩）。
+# faster-whisper 只有 asr.engine = "faster_whisper" 时才用（CPU，比 whisper.cpp 慢 3～4 倍）。
